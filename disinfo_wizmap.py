@@ -1,5 +1,7 @@
 """Export the fixed baseline coordinates to a local WizMap visualization."""
 import argparse
+import base64
+import re
 import csv
 import hashlib
 import html
@@ -37,6 +39,23 @@ def load_points(path):
     return xs, ys, contents, omitted
 
 
+
+def format_tooltip_titles(viewer):
+    """Adapt the pinned WizMap bundle without changing searchable case text."""
+    pattern = r"(<script defer src='data:text/javascript;base64,)([^']+)('></script>)"
+    match = re.search(pattern, viewer)
+    if match is None:
+        raise ValueError('WizMap bundled script was not found')
+    script = base64.b64decode(match[2]).decode('utf-8')
+    old = 'k=w[Y];let H=null,q=""'
+    new = 'k=(()=>{const esc=v=>String(v??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");return w.Title?"<strong style=\\"display:block;margin-bottom:6px\\">"+esc(w.Title)+"</strong>"+esc(w.Disinformation??w[Y]):esc(w[Y])})();let H=null,q=""'
+    if script.count(old) != 1:
+        raise ValueError('Unexpected WizMap tooltip code; check pinned version')
+    script = script.replace(old, new, 1)
+    encoded = base64.b64encode(script.encode('utf-8')).decode('ascii')
+    return viewer[:match.start(2)] + encoded + viewer[match.end(2):]
+
+
 def export(source, out, grid_size=200):
     import wizmap
     from wizmap.wizmap import _make_html
@@ -53,7 +72,7 @@ def export(source, out, grid_size=200):
     data = wizmap.generate_data_list(xs, ys, contents)
     wizmap.save_json_files(data, grid, output_dir=str(out))
     # Pinned WizMap 0.1.7 bundles its browser app through this notebook helper.
-    viewer = html.unescape(_make_html('./data.ndjson', './grid.json'))
+    viewer = format_tooltip_titles(html.unescape(_make_html('./data.ndjson', './grid.json')))
     # Blob workers need absolute fetch URLs; resolve before WizMap receives them.
     resolver = "<script>document.addEventListener('wizmapData', function(e) { e.dataURL = new URL(e.dataURL, document.baseURI).href; e.gridURL = new URL(e.gridURL, document.baseURI).href; }, true);</script>"
     viewer = viewer.replace('<head>', '<head>' + resolver, 1)

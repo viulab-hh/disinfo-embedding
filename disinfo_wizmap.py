@@ -54,6 +54,9 @@ def export(source, out, grid_size=200):
     wizmap.save_json_files(data, grid, output_dir=str(out))
     # Pinned WizMap 0.1.7 bundles its browser app through this notebook helper.
     viewer = html.unescape(_make_html('./data.ndjson', './grid.json'))
+    # Blob workers need absolute fetch URLs; resolve before WizMap receives them.
+    resolver = "<script>document.addEventListener('wizmapData', function(e) { e.dataURL = new URL(e.dataURL, document.baseURI).href; e.gridURL = new URL(e.gridURL, document.baseURI).href; }, true);</script>"
+    viewer = viewer.replace('<head>', '<head>' + resolver, 1)
     (out / 'viewer.html').write_text(viewer, encoding='utf-8')
     (out / 'index.html').write_text('''<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">

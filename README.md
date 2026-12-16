@@ -59,3 +59,19 @@ A case is not a validated narrative. Counts reflect monitored/documented cases, 
 ## Git
 
 The supplied ZIP is a local Git repository with an initial commit and no configured remote. Open the extracted root directory. To publish, create an empty GitHub repository and run `git remote add origin <your-repository-url>` followed by `git push -u origin main`. Check `git status` before publishing. Input CSVs, outputs, and virtual environments are ignored by default.
+
+## Local WizMap visualization
+
+The optional [WizMap](https://github.com/poloclub/wizmap) viewer reuses the saved baseline X/Y coordinates. It does not recompute embeddings or fit another projection.
+
+```bash
+.venv/bin/python -m pip install -r requirements-wizmap.txt
+.venv/bin/python disinfo_wizmap.py outputs/baseline/euvsdisinfo_xy.csv --out outputs/wizmap
+.venv/bin/python -m http.server 8000 --bind 127.0.0.1 --directory outputs/wizmap
+```
+
+Open http://127.0.0.1:8000 while the server is running. Zoom, search, and select points to inspect cases and source links. Original fields, including fact-check context, remain in point details; only `Title` and `Disinformation` contribute to keyword summaries. Unprojected rows are omitted and listed in `export.json`.
+
+The local export contains `data.ndjson`, `grid.json`, bundled `viewer.html`, an explanatory `index.html`, and `export.json` with parameters and input hash. WizMap 0.1.7 is pinned because its bundled notebook HTML helper is used to serve the browser app locally.
+
+WizMap labels are automated unigram TF-IDF summaries of spatial tiles, not validated narratives. Contours use a normalized Gaussian KDE on the existing projected coordinates, a 200-by-200 grid, all projected cases, seed 42, and WizMap's bandwidth formula `n ** (-1/6)`. These exploratory contours are not the roadmap's controlled temporal density analysis: UMAP can distort density, and documented case density is not reach or societal prevalence.

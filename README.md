@@ -1,6 +1,6 @@
-# respirAR — Landscapes of Disinformation
+# disinfo-embedding
 
-Research prototype: semantic and temporally dynamic information landscapes based on documented disinformation cases. The first milestone converts EUvsDisinfo case texts into a fixed two-dimensional coordinate system. Later milestones add narrative extraction, source filters, density surfaces, and immersive visualization.
+Research prototype within respirAR: semantic and temporally dynamic information landscapes based on documented disinformation cases. The first milestone converts EUvsDisinfo case texts into a fixed two-dimensional coordinate system. Later milestones add narrative extraction, source filters, density surfaces, and immersive visualization.
 
 ## Quick start (VS Code)
 

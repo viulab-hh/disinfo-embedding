@@ -52,7 +52,8 @@ A case is not a validated narrative. Counts reflect monitored/documented cases, 
 
 - Implemented: ingestion, semantic encoding, 2D UMAP, export, diagnostic scatterplot.
 - Included: original standalone Google Colab notebook in `notebooks/` (historical snapshot, not automatically synchronized with script).
-- Tested in the packaging environment: offline input parsing and CLI help. Full model computation remains unverified because UMAP/model dependencies and model/data downloads were unavailable there.
+- Validated locally on 2026-12-16: all three offline tests, a 100-case smoke run, and the full 14,497-case CSV completed in a Python 3.11.4 virtual environment. All original field values and case/vector/coordinate alignment were verified; embeddings and coordinates are finite. One case exceeded the 512-token context limit. Sample trustworthiness was 0.8769 (2,000 cases, k=15, cosine metric); this does not validate narrative labels or density interpretation.
+- Local results are in `outputs/baseline/`, including `validation.json`, `input_audit.json`, `runtime.json` (exact model revision), `environment.txt` (installed versions), and `run.log`. These generated files and the model cache are ignored by Git. The input used was `data/euvsdisinfo_all_texts_rename.csv`, SHA256 `31c55724efcd704493adccb60ab669c31908920920cbb4d45f0c74e211b83994`. Dataset version authentication, corpus-wide language verification, and projection sensitivity comparisons remain open.
 - Planned: see `docs/ROADMAP.md`.
 
 ## Git

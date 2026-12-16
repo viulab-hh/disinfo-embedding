@@ -1,0 +1,88 @@
+"""Export the fixed baseline coordinates to a local WizMap visualization."""
+import argparse
+import csv
+import hashlib
+import html
+import json
+import math
+from importlib.metadata import version
+from pathlib import Path
+from urllib.parse import urljoin
+
+
+def load_points(path):
+    """Keep source fields intact; summarize only the encoded claim/title text."""
+    with Path(path).open(encoding='utf-8-sig', newline='') as stream:
+        reader = csv.DictReader(stream)
+        required = {'case_id', 'X', 'Y', 'Title', 'Disinformation', 'Links'}
+        if not required.issubset(reader.fieldnames or []):
+            raise ValueError(f'Missing columns: {sorted(required - set(reader.fieldnames or []))}')
+        rows = list(reader)
+    xs, ys, contents, omitted = [], [], [], []
+    for row in rows:
+        if not row['X'] and not row['Y']:
+            omitted.append(row['case_id'])
+            continue
+        x, y = float(row['X']), float(row['Y'])
+        if not (math.isfinite(x) and math.isfinite(y)):
+            raise ValueError(f'Nonfinite coordinates for case {row["case_id"]}')
+        content = dict(row)
+        content['text'] = (row['Title'].strip() + '\n' + row['Disinformation'].strip()).strip()
+        content['Source URL'] = urljoin('https://euvsdisinfo.eu/', row['Links'])
+        xs.append(x)
+        ys.append(y)
+        contents.append(json.dumps(content, ensure_ascii=False))
+    if len(xs) < 5:
+        raise ValueError('At least five projected cases are required.')
+    return xs, ys, contents, omitted
+
+
+def export(source, out, grid_size=200):
+    import wizmap
+    from wizmap.wizmap import _make_html
+    xs, ys, contents, omitted = load_points(source)
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    config = {'textKey': 'text', 'groupLabels': None, 'imageKey': None,
+              'imageURLPrefix': None, 'largeImageKey': None,
+              'largeImageURLPrefix': None, 'linkFieldKeys': ['Source URL']}
+    grid = wizmap.generate_grid_dict(
+        xs, ys, contents, embedding_name='disinfo-embedding | EUvsDisinfo cases',
+        grid_size=grid_size, max_sample=len(xs), random_seed=42,
+        json_point_content_config=config)
+    data = wizmap.generate_data_list(xs, ys, contents)
+    wizmap.save_json_files(data, grid, output_dir=str(out))
+    # Pinned WizMap 0.1.7 bundles its browser app through this notebook helper.
+    viewer = html.unescape(_make_html('./data.ndjson', './grid.json'))
+    (out / 'viewer.html').write_text(viewer, encoding='utf-8')
+    (out / 'index.html').write_text('''<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>disinfo-embedding — WizMap</title>
+<style>body{margin:0;font:14px system-ui;color:#172c3c;background:#f6f8fa;height:100vh;display:flex;flex-direction:column}header{padding:10px 18px;border-bottom:1px solid #ccd5de}h1{font-size:18px;margin:0 0 4px}p{margin:3px 0}iframe{flex:1;width:100%;border:0;min-height:0}a{color:#165b9b}</style>
+<header><h1>disinfo-embedding · EUvsDisinfo documented cases</h1>
+<p>Explore with zoom, search and point selection. Coordinates reuse the fixed baseline UMAP layout.</p>
+<p>Keyword labels are automated summaries, not validated narratives. Contours show normalized projected case density, not reach or prevalence; UMAP can distort density.</p>
+<p><a href="export.json">Method and provenance</a> · <a href="https://github.com/poloclub/wizmap">WizMap</a></p></header>
+<iframe src="viewer.html" title="Interactive WizMap embedding visualization"></iframe></html>''', encoding='utf-8')
+    metadata = {'source': str(source), 'source_sha256': hashlib.sha256(Path(source).read_bytes()).hexdigest(),
+                'points': len(xs), 'omitted_without_coordinates': omitted, 'wizmap_version': version('wizmap'),
+                'coordinates': 'Unchanged baseline X/Y; no embedding or projection refit',
+                'summary_fields': ['Title', 'Disinformation'], 'original_fields': 'Preserved in each JSON point',
+                'labels': 'Automated unigram TF-IDF summaries of spatial tiles; not validated narratives',
+                'contours': {'measure': 'Normalized Gaussian KDE in projected coordinates',
+                             'grid_size': grid_size, 'sample_size': len(xs), 'random_seed': 42,
+                             'bandwidth': len(xs) ** (-1 / 6),
+                             'limitations': 'UMAP distorts density. No temporal/source comparison is implemented.'}}
+    (out / 'export.json').write_text(json.dumps(metadata, indent=2), encoding='utf-8')
+    print(f'Exported {len(xs)} cases to {out}. Serve this directory with python -m http.server --bind 127.0.0.1 8000.')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('csv', type=Path)
+    parser.add_argument('--out', type=Path, default=Path('outputs/wizmap'))
+    parser.add_argument('--grid-size', type=int, default=200)
+    args = parser.parse_args()
+    if args.grid_size < 2:
+        parser.error('--grid-size must be at least 2')
+    export(args.csv, args.out, args.grid_size)

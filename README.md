@@ -99,3 +99,11 @@ To publish when ready:
 For an update, regenerate and review the viewer, package it, create a new release, and run the workflow with the new tag and checksum. The workflow never publishes automatically on push.
 
 The dataset publisher lists CC BY 4.0 at <https://data.mendeley.com/datasets/yhdtkszvgp/3>. Visible attribution and `NOTICE.txt` identify the authors, source, license, and transformations; the bundled WizMap MIT notice is retained. The source schema/counts match the publisher's description, but the original CSV's byte identity with the published download has not been independently established.
+
+### Year slider
+
+The viewer now includes annual slices from the CSV `Date` field (`DD.MM.YYYY`). Enable **Time** in WizMap's controls, then drag the slider or press play. Disable Time to return to all cases. Years are discrete, and empty intervening years are represented with zero cases. Each case retains its baseline X/Y coordinates.
+
+Year contours represent within-year normalized Gaussian KDE, with a common reference grid, bandwidth `N ** (-1/6)` derived from the total projected case count, and common contour thresholds across years. Compare spatial shares, not absolute volume; the case count displays the volume for the selected year. The faint all-years contours, keyword summaries, and search remain corpus-wide. These exploratory densities remain sensitive to UMAP distortion. Dates/counts describe the documented corpus, and the first/last years may be incomplete.
+
+Regenerate with the existing export command, then run `scripts/pages_bundle.py pack` again. The new bundle and SHA256 replace the prior local bundle; deploy them as a new release to update GitHub Pages.

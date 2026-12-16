@@ -25,3 +25,6 @@ MIT license reproduced in WIZMAP-LICENSE.txt.
 Local changes: standalone viewer shell, worker URL resolution, and bold
 case titles in tooltips. Data, source links, and fact-check context remain
 available in the exported case records.
+
+Added annual Date-based slices with fixed coordinates, shared KDE bandwidth
+and common temporal contour thresholds; year counts refer to documented cases.

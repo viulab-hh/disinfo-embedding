@@ -10,6 +10,7 @@ import math
 from importlib.metadata import version
 from pathlib import Path
 from urllib.parse import urljoin
+from wizmap_years import add_year_slices, enable_year_slider
 
 
 def load_points(path):
@@ -69,10 +70,12 @@ def export(source, out, grid_size=200):
         xs, ys, contents, embedding_name='disinfo-embedding | EUvsDisinfo cases',
         grid_size=grid_size, max_sample=len(xs), random_seed=42,
         json_point_content_config=config)
-    data = wizmap.generate_data_list(xs, ys, contents)
+    years, temporal = add_year_slices(grid, xs, ys, contents)
+    data = wizmap.generate_data_list(xs, ys, contents, times=years)
     wizmap.save_json_files(data, grid, output_dir=str(out))
     # Pinned WizMap 0.1.7 bundles its browser app through this notebook helper.
     viewer = format_tooltip_titles(html.unescape(_make_html('./data.ndjson', './grid.json')))
+    viewer = enable_year_slider(viewer)
     # Blob workers need absolute fetch URLs; resolve before WizMap receives them.
     resolver = "<script>document.addEventListener('wizmapData', function(e) { e.dataURL = new URL(e.dataURL, document.baseURI).href; e.gridURL = new URL(e.gridURL, document.baseURI).href; }, true);</script>"
     viewer = viewer.replace('<head>', '<head>' + resolver, 1)
@@ -82,8 +85,8 @@ def export(source, out, grid_size=200):
 <title>disinfo-embedding — WizMap</title>
 <style>body{margin:0;font:14px system-ui;color:#172c3c;background:#f6f8fa;height:100vh;display:flex;flex-direction:column}header{padding:10px 18px;border-bottom:1px solid #ccd5de}h1{font-size:18px;margin:0 0 4px}p{margin:3px 0}iframe{flex:1;width:100%;border:0;min-height:0}a{color:#165b9b}</style>
 <header><h1>disinfo-embedding · EUvsDisinfo documented cases</h1>
-<p>Explore with zoom, search and point selection. Coordinates reuse the fixed baseline UMAP layout.</p>
-<p>Keyword labels are automated summaries, not validated narratives. Contours show normalized projected case density, not reach or prevalence; UMAP can distort density.</p>
+<p>Enable <strong>Time</strong> in the map controls to show the year slider. Drag to select a year; use play/pause to animate. Disable Time to show all years. Coordinates remain fixed.</p>
+<p>Year contours show within-year normalized case density using a common bandwidth and scale. The faint background, keyword labels and search cover all years. Labels are not validated narratives; UMAP can distort density. Counts reflect documented cases, not reach or prevalence.</p>
 <p><a href="export.json">Method and provenance</a> · <a href="https://github.com/poloclub/wizmap">WizMap</a></p>
 <p>Data: <a href="https://doi.org/10.17632/yhdtkszvgp.3">Barbaro &amp; Skumanich (2023), EUvsDisinfo dataset v3</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · <a href="NOTICE.txt">Attribution and changes</a> · <a href="WIZMAP-LICENSE.txt">WizMap MIT license</a></p></header>
 <iframe src="viewer.html" title="Interactive WizMap embedding visualization"></iframe></html>''', encoding='utf-8')
@@ -91,11 +94,12 @@ def export(source, out, grid_size=200):
                 'points': len(xs), 'omitted_without_coordinates': omitted, 'wizmap_version': version('wizmap'),
                 'coordinates': 'Unchanged baseline X/Y; no embedding or projection refit',
                 'summary_fields': ['Title', 'Disinformation'], 'original_fields': 'Preserved in each JSON point',
+                'temporal': temporal,
                 'labels': 'Automated unigram TF-IDF summaries of spatial tiles; not validated narratives',
                 'contours': {'measure': 'Normalized Gaussian KDE in projected coordinates',
                              'grid_size': grid_size, 'sample_size': len(xs), 'random_seed': 42,
                              'bandwidth': len(xs) ** (-1 / 6),
-                             'limitations': 'UMAP distorts density. No temporal/source comparison is implemented.'}}
+                             'limitations': 'UMAP distorts density. Annual comparisons use common grid/bandwidth/thresholds; projection sensitivity remains unvalidated.'}}
     (out / 'export.json').write_text(json.dumps(metadata, indent=2), encoding='utf-8')
     for name in ('NOTICE.txt', 'WIZMAP-LICENSE.txt'):
         (out / name).write_bytes((Path(__file__).parent / 'assets' / 'wizmap' / name).read_bytes())

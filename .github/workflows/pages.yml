@@ -1,0 +1,59 @@
+name: Publish WizMap to GitHub Pages
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Release containing the reviewed wizmap-pages.zip asset
+        required: true
+        type: string
+      sha256:
+        description: SHA256 from outputs/wizmap-pages.sha256
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Download reviewed static bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: gh release download "$RELEASE_TAG" --pattern wizmap-pages.zip --dir "$RUNNER_TEMP/wizmap-bundle"
+      - name: Verify checksum and allowlisted files
+        env:
+          BUNDLE_SHA256: ${{ inputs.sha256 }}
+        run: >-
+          python3 scripts/pages_bundle.py unpack
+          --archive "$RUNNER_TEMP/wizmap-bundle/wizmap-pages.zip"
+          --destination "$RUNNER_TEMP/wizmap-site"
+          --sha256 "$BUNDLE_SHA256"
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/wizmap-site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
+      - name: Deploy reviewed viewer
+        id: deployment
+        uses: actions/deploy-pages@v4

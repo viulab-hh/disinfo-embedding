@@ -84,7 +84,8 @@ def export(source, out, grid_size=200):
 <header><h1>disinfo-embedding · EUvsDisinfo documented cases</h1>
 <p>Explore with zoom, search and point selection. Coordinates reuse the fixed baseline UMAP layout.</p>
 <p>Keyword labels are automated summaries, not validated narratives. Contours show normalized projected case density, not reach or prevalence; UMAP can distort density.</p>
-<p><a href="export.json">Method and provenance</a> · <a href="https://github.com/poloclub/wizmap">WizMap</a></p></header>
+<p><a href="export.json">Method and provenance</a> · <a href="https://github.com/poloclub/wizmap">WizMap</a></p>
+<p>Data: <a href="https://doi.org/10.17632/yhdtkszvgp.3">Barbaro &amp; Skumanich (2023), EUvsDisinfo dataset v3</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · <a href="NOTICE.txt">Attribution and changes</a> · <a href="WIZMAP-LICENSE.txt">WizMap MIT license</a></p></header>
 <iframe src="viewer.html" title="Interactive WizMap embedding visualization"></iframe></html>''', encoding='utf-8')
     metadata = {'source': str(source), 'source_sha256': hashlib.sha256(Path(source).read_bytes()).hexdigest(),
                 'points': len(xs), 'omitted_without_coordinates': omitted, 'wizmap_version': version('wizmap'),
@@ -96,6 +97,8 @@ def export(source, out, grid_size=200):
                              'bandwidth': len(xs) ** (-1 / 6),
                              'limitations': 'UMAP distorts density. No temporal/source comparison is implemented.'}}
     (out / 'export.json').write_text(json.dumps(metadata, indent=2), encoding='utf-8')
+    for name in ('NOTICE.txt', 'WIZMAP-LICENSE.txt'):
+        (out / name).write_bytes((Path(__file__).parent / 'assets' / 'wizmap' / name).read_bytes())
     print(f'Exported {len(xs)} cases to {out}. Serve this directory with python -m http.server --bind 127.0.0.1 8000.')
 
 

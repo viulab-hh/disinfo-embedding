@@ -75,3 +75,27 @@ Open http://127.0.0.1:8000 while the server is running. Zoom, search, and select
 The local export contains `data.ndjson`, `grid.json`, bundled `viewer.html`, an explanatory `index.html`, and `export.json` with parameters and input hash. WizMap 0.1.7 is pinned because its bundled notebook HTML helper is used to serve the browser app locally.
 
 WizMap labels are automated unigram TF-IDF summaries of spatial tiles, not validated narratives. Contours use a normalized Gaussian KDE on the existing projected coordinates, a 200-by-200 grid, all projected cases, seed 42, and WizMap's bandwidth formula `n ** (-1/6)`. These exploratory contours are not the roadmap's controlled temporal density analysis: UMAP can distort density, and documented case density is not reach or societal prevalence.
+
+## GitHub Pages deployment
+
+The manual `.github/workflows/pages.yml` workflow deploys a reviewed release asset, not the repository root. Generated viewer data and model files remain outside Git. Only the seven allowlisted static files are included; the workflow checks the bundle SHA256 before extracting it. No embedding recomputation is needed in CI.
+
+Prepare the bundle after exporting the viewer:
+
+```bash
+.venv/bin/python scripts/pages_bundle.py pack
+```
+
+This produces ignored `outputs/wizmap-pages.zip` and `outputs/wizmap-pages.sha256`. The bundle includes all public case texts and metadata in `data.ndjson`, together with the interactive viewer, methodology, dataset attribution, and WizMap license. Review `http://127.0.0.1:8000` before publishing.
+
+To publish when ready:
+
+1. Commit and push the exporter, scripts, tests, attribution assets, and workflow to `main`.
+2. In repository **Settings → Pages → Build and deployment**, select **GitHub Actions**.
+3. Create a GitHub release with a unique tag, such as `wizmap-2026-12-16`, and attach `outputs/wizmap-pages.zip`. This makes the bundle publicly downloadable in a public repository.
+4. Open **Actions → Publish WizMap to GitHub Pages → Run workflow** on `main`. Enter the release tag and the exact checksum from `outputs/wizmap-pages.sha256`.
+5. The deployment job reports the live URL: `https://viulab-hh.github.io/disinfo-embedding/`.
+
+For an update, regenerate and review the viewer, package it, create a new release, and run the workflow with the new tag and checksum. The workflow never publishes automatically on push.
+
+The dataset publisher lists CC BY 4.0 at <https://data.mendeley.com/datasets/yhdtkszvgp/3>. Visible attribution and `NOTICE.txt` identify the authors, source, license, and transformations; the bundled WizMap MIT notice is retained. The source schema/counts match the publisher's description, but the original CSV's byte identity with the published download has not been independently established.

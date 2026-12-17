@@ -49,7 +49,7 @@ def enable_year_slider(viewer):
         raise ValueError('WizMap script not found')
     script = base64.b64decode(match[1]).decode()
     patches = {
-        'this.svg.select("g.contour-group").style("opacity",.4)': 'this.svg.select("g.contour-group").style("opacity",1)',
+        '.embedding-svg .contour-group-time{transition:opacity, 300ms ease-in-out;opacity:0.5}': '.embedding-svg .contour-group-time{transition:opacity, 300ms ease-in-out;opacity:1}',
         'Z=new Date(h+"T00:00:00.000Z")': 'Z=new Date((h.length===4?h+"-01-01":h)+"T00:00:00.000Z")',
         'const u=this.timeScale.invert(t*ce.layout.timeSliderWidth);': 'const years=Object.keys(this.gridData.timeCounter).sort(),year=years[Math.round(t*(years.length-1))],u=new Date(year+"-01-01T00:00:00.000Z");',
         'for(const h of e)for(const Z of h)i.push(Z);const l=ce.layout.contourLevels,n=[],d=Math.min(...i),o=(Math.max(...i)-d)/l;': 'for(const h of e)for(const Z of h)i.push(Z);const l=ce.layout.contourLevels,n=[],d=0,o=this.gridData.timeDensityMax/l;',

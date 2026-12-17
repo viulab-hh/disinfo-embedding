@@ -85,7 +85,6 @@ def export(source, out, grid_size=200):
 <title>disinfo-embedding — WizMap</title>
 <style>body{margin:0;font:14px system-ui;color:#172c3c;background:#f6f8fa;height:100vh;display:flex;flex-direction:column}header{padding:10px 18px;border-bottom:1px solid #ccd5de}h1{font-size:18px;margin:0 0 4px}p{margin:3px 0}iframe{flex:1;width:100%;border:0;min-height:0}a{color:#165b9b}</style>
 <header><h1>disinfo-embedding · EUvsDisinfo documented cases</h1>
-<p>Enable <strong>Time</strong> in the map controls to show the year slider. Drag to select a year; use play/pause to animate. Disable Time to show all years. Coordinates remain fixed.</p>
 <p>Year contours show within-year normalized case density using a common bandwidth and scale. The background, keyword labels and search cover all years. Labels are not validated narratives; UMAP can distort density. Counts reflect documented cases, not reach or prevalence.</p>
 <p><a href="export.json">Method and provenance</a> · <a href="https://github.com/poloclub/wizmap">WizMap</a></p>
 <p>Data: <a href="https://doi.org/10.17632/yhdtkszvgp.3">Barbaro &amp; Skumanich (2023), EUvsDisinfo dataset v3</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · <a href="NOTICE.txt">Attribution and changes</a> · <a href="WIZMAP-LICENSE.txt">WizMap MIT license</a></p></header>

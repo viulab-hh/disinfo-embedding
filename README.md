@@ -1,5 +1,22 @@
 # disinfo-embedding
 
+## Active dataset: EUvsDisinfo
+
+The active viewer uses the 14,497 documented EUvsDisinfo cases and the fixed baseline UMAP coordinates. Annual slices cover 2015–2022 from the CSV `Date` field (`DD.MM.YYYY`). Each case retains its baseline X/Y coordinate; no embedding or projection refit is performed.
+
+Year contours use a common grid, bandwidth and contour scale. This is documented case density, not reach, truth, influence or societal prevalence. UMAP can distort density. The MisinfoTeleGraph subset remains in `outputs/misinfotelegraph/` as a separate independent layout.
+
+```bash
+.venv/bin/python disinfo_wizmap.py outputs/baseline/euvsdisinfo_xy.csv --out outputs/wizmap
+.venv/bin/python -m http.server 8000 --bind 127.0.0.1 --directory outputs/wizmap
+```
+
+Open http://127.0.0.1:8000 and enable **Time** in the WizMap controls to inspect the yearly slices. EUvsDisinfo is preserved in `outputs/archives/euvsdisinfo-2026-12-17/` with a SHA256 manifest. See [dataset transition details](docs/DATASET_SWITCH.md).
+
+## Archived EUvsDisinfo workflow and deployment reference
+
+The following documents the original dataset and its pipeline. The active landscape above replaces it; existing commands below remain useful for reproducing the archive.
+
 Research prototype within respirAR: semantic and temporally dynamic information landscapes based on documented disinformation cases. The first milestone converts EUvsDisinfo case texts into a fixed two-dimensional coordinate system. Later milestones add narrative extraction, source filters, density surfaces, and immersive visualization.
 
 ## Quick start (VS Code)

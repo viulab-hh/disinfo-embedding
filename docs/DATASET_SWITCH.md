@@ -1,3 +1,15 @@
+# Dataset transition: EUvsDisinfo → MisinfoTeleGraph annotation subset
+
+## Reactivated EUvsDisinfo view on 2026-12-21
+
+The active `outputs/wizmap/` viewer has been switched back to the
+`outputs/baseline/euvsdisinfo_xy.csv` fixed reference layout. The export
+contains all 14,497 EUvsDisinfo cases and annual slices for 2015–2022.
+
+The switch changes only the active viewer copy. The MisinfoTeleGraph baseline
+and viewer remain under `outputs/misinfotelegraph/` as a separate layout and
+must not be mixed with EUvsDisinfo coordinates.
+
 ## Completed on 2026-12-17
 
 The active dataset is the 906-row `data/verdict_annotations.csv` from MisinfoTeleGraph, explicitly selected by the researcher. It is not the complete Telegram graph. The source Git tree has no graph release; the upstream Telegram archive is roughly 70.7 GB compressed and reconstructing the graph requires additional processing and APIs. That work was not performed.

@@ -124,3 +124,7 @@ The viewer now includes annual slices from the CSV `Date` field (`DD.MM.YYYY`). 
 Year contours represent within-year normalized Gaussian KDE, with a common reference grid, bandwidth `N ** (-1/6)` derived from the total projected case count, and common contour thresholds across years. Compare spatial shares, not absolute volume; the case count displays the volume for the selected year. The all-years contours, keyword summaries, and search remain corpus-wide. These exploratory densities remain sensitive to UMAP distortion. Dates/counts describe the documented corpus, and the first/last years may be incomplete.
 
 Regenerate with the existing export command, then run `scripts/pages_bundle.py pack` again. The new bundle and SHA256 replace the prior local bundle; deploy them as a new release to update GitHub Pages.
+
+## Optional manipulation-landscape preview
+
+A separate preview reuses the published coordinates of 114,876 model-flagged posts, with weekly, platform and cluster filters. The current WizMap viewer remains unchanged. See [method, observed data checks and commands](docs/MANIPULATION_LANDSCAPE.md).

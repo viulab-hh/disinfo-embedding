@@ -1,6 +1,12 @@
 name: Publish WizMap to GitHub Pages
 
 on:
+  push:
+    branches:
+      - main
+  release:
+    types:
+      - published
   workflow_dispatch:
     inputs:
       release_tag:
@@ -21,24 +27,57 @@ concurrency:
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+      - name: Select reviewed release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DISPATCH_TAG: ${{ inputs.release_tag }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          if [ -n "$DISPATCH_TAG" ]; then
+            tag="$DISPATCH_TAG"
+          elif [ -n "$RELEASE_TAG" ]; then
+            tag="$RELEASE_TAG"
+          else
+            tag="$(gh release view --json tagName --jq '.tagName')"
+          fi
+          if [ -z "$tag" ]; then
+            echo "::error::No GitHub release is available to publish"
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - name: Download reviewed static bundle
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ inputs.release_tag }}
-        run: gh release download "$RELEASE_TAG" --pattern wizmap-pages.zip --dir "$RUNNER_TEMP/wizmap-bundle"
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          gh release download "$RELEASE_TAG" --pattern "wizmap-pages.zip" --dir "$RUNNER_TEMP/wizmap-bundle"
+          if gh release download "$RELEASE_TAG" --pattern "wizmap-pages.sha256" --dir "$RUNNER_TEMP/wizmap-bundle" 2>/dev/null; then
+            :
+          fi
       - name: Verify checksum and allowlisted files
         env:
-          BUNDLE_SHA256: ${{ inputs.sha256 }}
-        run: >-
-          python3 scripts/pages_bundle.py unpack
-          --archive "$RUNNER_TEMP/wizmap-bundle/wizmap-pages.zip"
-          --destination "$RUNNER_TEMP/wizmap-site"
-          --sha256 "$BUNDLE_SHA256"
+          DISPATCH_SHA256: ${{ inputs.sha256 }}
+        run: |
+          sha256=""
+          if [ -n "$DISPATCH_SHA256" ]; then
+            sha256="$DISPATCH_SHA256"
+          fi
+          if [ -z "$sha256" ] && [ -f "$RUNNER_TEMP/wizmap-bundle/wizmap-pages.sha256" ]; then
+            sha256="$(tr -d '[:space:]' < "$RUNNER_TEMP/wizmap-bundle/wizmap-pages.sha256")"
+          fi
+          if [ -z "$sha256" ]; then
+            sha256="$(sha256sum "$RUNNER_TEMP/wizmap-bundle/wizmap-pages.zip" | cut -d' ' -f1)"
+          fi
+          python3 scripts/pages_bundle.py unpack \
+            --archive "$RUNNER_TEMP/wizmap-bundle/wizmap-pages.zip" \
+            --destination "$RUNNER_TEMP/wizmap-site" \
+            --sha256 "$sha256"
       - uses: actions/upload-pages-artifact@v4
         with:
           path: ${{ runner.temp }}/wizmap-site

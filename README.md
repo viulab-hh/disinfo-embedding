@@ -109,11 +109,12 @@ To publish when ready:
 
 1. Commit and push the exporter, scripts, tests, attribution assets, and workflow to `main`.
 2. In repository **Settings → Pages → Build and deployment**, select **GitHub Actions**.
-3. Create a GitHub release with a unique tag, such as `wizmap-2026-12-16`, and attach `outputs/wizmap-pages.zip`. This makes the bundle publicly downloadable in a public repository.
-4. Open **Actions → Publish WizMap to GitHub Pages → Run workflow** on `main`. Enter the release tag and the exact checksum from `outputs/wizmap-pages.sha256`.
-5. The deployment job reports the live URL: `https://viulab-hh.github.io/disinfo-embedding/`.
+3. Create a GitHub release with a unique tag, such as `wizmap-2026-12-16`, and attach `outputs/wizmap-pages.zip`. Attach `outputs/wizmap-pages.sha256` too when available.
+4. Publishing the release or pushing another commit to `main` starts **Publish WizMap to GitHub Pages** automatically.
+5. The manual **Run workflow** option remains available and accepts a release tag and checksum explicitly.
+6. The deployment job reports the live URL: `https://viulab-hh.github.io/disinfo-embedding/`.
 
-For an update, regenerate and review the viewer, package it, create a new release, and run the workflow with the new tag and checksum. The workflow never publishes automatically on push.
+For an update, regenerate and review the viewer, package it, and publish a new reviewed release. Pushes to `main` deploy the latest available release. Publishing a release deploys that release directly. A source-only commit does not change the published bundle until a new release is published.
 
 The dataset publisher lists CC BY 4.0 at <https://data.mendeley.com/datasets/yhdtkszvgp/3>. Visible attribution and `NOTICE.txt` identify the authors, source, license, and transformations; the bundled WizMap MIT notice is retained. The source schema/counts match the publisher's description, but the original CSV's byte identity with the published download has not been independently established.
 

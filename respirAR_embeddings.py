@@ -13,7 +13,7 @@ import pandas as pd
 MODEL = 'BAAI/bge-base-en-v1.5'
 
 def read_input(path):
-    df = pd.read_csv(path, encoding='utf-8-sig', sep=None, engine='python')
+    df = pd.read_csv(path, encoding='utf-8-sig', sep=None, engine='python', dtype=str, keep_default_na=False)
     df.columns = df.columns.str.strip()
     lookup = {str(c).casefold(): c for c in df.columns}
     for key in ('title', 'disinformation'):
@@ -24,7 +24,8 @@ def read_input(path):
     texts = (title + '\n' + summary).str.strip()
     return df, texts
 
-def run(path, out, model_name=MODEL, batch_size=32):
+def run(path, out, model_name=MODEL, batch_size=32, *, dataset_name='EUvsDisinfo',
+        source_doi='10.17632/yhdtkszvgp.3 (verify input version)', output_name='euvsdisinfo_xy.csv', model_revision=None):
     from sentence_transformers import SentenceTransformer
     from umap import UMAP
     from sklearn.manifold import trustworthiness
@@ -39,7 +40,7 @@ def run(path, out, model_name=MODEL, batch_size=32):
     if any(c in df.columns for c in ('case_id', 'X', 'Y', 'embedding_truncated')):
         raise ValueError('Input already contains generated columns.')
     df.insert(0, 'case_id', np.arange(1, len(df)+1))
-    model = SentenceTransformer(model_name)
+    model = SentenceTransformer(model_name, revision=model_revision)
     items = texts[valid].tolist()
     # Record inputs exceeding the model context window. No silent omissions.
     lengths = [len(model.tokenizer(t, truncation=False, verbose=False)['input_ids']) for t in items]
@@ -59,14 +60,15 @@ def run(path, out, model_name=MODEL, batch_size=32):
     df.loc[valid, ['X','Y']] = xy
     df['embedding_truncated'] = pd.Series(pd.NA, index=df.index, dtype='boolean')
     df.loc[valid, 'embedding_truncated'] = truncated
-    df.to_csv(out/'euvsdisinfo_xy.csv', index=False, encoding='utf-8-sig')
+    df.to_csv(out/output_name, index=False, encoding='utf-8-sig')
     np.savez_compressed(out/'embeddings.npz', case_id=df.loc[valid,'case_id'].to_numpy(), embeddings=E)
     joblib.dump(reducer, out/'umap.joblib')
     rng = np.random.default_rng(42)
     s = rng.choice(len(E), min(2000,len(E)), replace=False)
     k = min(15, (len(s)-1)//2)
     config = {'source': str(path), 'source_sha256': hashlib.sha256(Path(path).read_bytes()).hexdigest(),
-              'source_doi': '10.17632/yhdtkszvgp.3 (verify input version)', 'model': model_name,
+              'source_doi': source_doi, 'dataset_name': dataset_name, 'model': model_name,
+              'model_revision': model_revision or getattr(model[0].auto_model.config, '_commit_hash', None),
               'embedding_dimensions': int(E.shape[1]), 'max_sequence_length': model.max_seq_length,
               'input_fields': ['Title','Disinformation'], 'cases': len(df), 'embedded_cases': int(valid.sum()),
               'truncated_cases': int(truncated.sum()), 'umap': {'n_neighbors': min(30,len(E)-1),
@@ -77,7 +79,7 @@ def run(path, out, model_name=MODEL, batch_size=32):
     (out/'method.json').write_text(json.dumps(config, indent=2), encoding='utf-8')
     fig, ax = plt.subplots(figsize=(9,8))
     ax.scatter(xy[:,0],xy[:,1],s=4,alpha=.28,linewidths=0)
-    ax.set(title='EUvsDisinfo | semantic case map', xlabel='UMAP X', ylabel='UMAP Y', aspect='equal')
+    ax.set(title=f'{dataset_name} | semantic map', xlabel='UMAP X', ylabel='UMAP Y', aspect='equal')
     fig.tight_layout()
     fig.savefig(out/'semantic_map.png',dpi=200)
     plt.close(fig)

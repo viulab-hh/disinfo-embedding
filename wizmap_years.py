@@ -6,18 +6,24 @@ import json
 import re
 
 
-def add_year_slices(grid, xs, ys, contents):
+def add_year_slices(grid, xs, ys, contents, allow_missing_dates=False):
     import numpy as np
     from sklearn.neighbors import KernelDensity
     years = []
     for content in contents:
         row = json.loads(content)
+        if allow_missing_dates and not row.get('Date', '').strip():
+            years.append('')
+            continue
         try:
             years.append(str(datetime.strptime(row['Date'], '%d.%m.%Y').year))
         except (KeyError, ValueError) as error:
             raise ValueError(f'Invalid Date for case {row.get("case_id")}') from error
-    counts = Counter(years)
-    all_years = [str(y) for y in range(int(min(years)), int(max(years)) + 1)]
+    dated_years = [year for year in years if year]
+    if not dated_years:
+        raise ValueError('No valid dates for year slices')
+    counts = Counter(dated_years)
+    all_years = [str(y) for y in range(int(min(dated_years)), int(max(dated_years)) + 1)]
     size = len(grid['grid'])
     gx, gy = np.meshgrid(np.linspace(*grid['xRange'], size), np.linspace(*grid['yRange'], size))
     positions = np.column_stack((gx.ravel(), gy.ravel()))
@@ -36,7 +42,8 @@ def add_year_slices(grid, xs, ys, contents):
         grid['timeGrids'][year] = density.round(6).tolist()
     grid['timeDensityMax'] = max(float(np.max(values)) for values in grid['timeGrids'].values())
     return years, {'date_field': 'Date', 'date_format': '%d.%m.%Y', 'years': all_years,
-                   'case_counts': grid['timeCounter'], 'bandwidth': bandwidth,
+                   'case_counts': grid['timeCounter'], 'undated_cases': years.count(''),
+                   'undated_policy': 'Included in all-years map, excluded from annual slices', 'bandwidth': bandwidth,
                    'measure': 'Within-year normalized case density in fixed projected coordinates',
                    'comparison': 'Common grid, bandwidth and contour thresholds across all years',
                    'context': 'All-years contours, keyword labels and search remain corpus-wide'}

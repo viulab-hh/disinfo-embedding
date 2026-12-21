@@ -57,7 +57,8 @@ def format_tooltip_titles(viewer):
     return viewer[:match.start(2)] + encoded + viewer[match.end(2):]
 
 
-def export(source, out, grid_size=200):
+def export(source, out, grid_size=200, *, dataset_name='EUvsDisinfo documented cases',
+           notice_dir=None, allow_missing_dates=False, multilingual=False):
     import wizmap
     from wizmap.wizmap import _make_html
     xs, ys, contents, omitted = load_points(source)
@@ -67,10 +68,10 @@ def export(source, out, grid_size=200):
               'imageURLPrefix': None, 'largeImageKey': None,
               'largeImageURLPrefix': None, 'linkFieldKeys': ['Source URL']}
     grid = wizmap.generate_grid_dict(
-        xs, ys, contents, embedding_name='disinfo-embedding | EUvsDisinfo cases',
+        xs, ys, contents, embedding_name=f'disinfo-embedding | {dataset_name}',
         grid_size=grid_size, max_sample=len(xs), random_seed=42,
-        json_point_content_config=config)
-    years, temporal = add_year_slices(grid, xs, ys, contents)
+        json_point_content_config=config, stop_words=None if multilingual else "english")
+    years, temporal = add_year_slices(grid, xs, ys, contents, allow_missing_dates=allow_missing_dates)
     data = wizmap.generate_data_list(xs, ys, contents, times=years)
     wizmap.save_json_files(data, grid, output_dir=str(out))
     # Pinned WizMap 0.1.7 bundles its browser app through this notebook helper.
@@ -89,10 +90,16 @@ def export(source, out, grid_size=200):
 <p><a href="export.json">Method and provenance</a> · <a href="https://github.com/poloclub/wizmap">WizMap</a></p>
 <p>Data: <a href="https://doi.org/10.17632/yhdtkszvgp.3">Barbaro &amp; Skumanich (2023), EUvsDisinfo dataset v3</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · <a href="NOTICE.txt">Attribution and changes</a> · <a href="WIZMAP-LICENSE.txt">WizMap MIT license</a></p></header>
 <iframe src="viewer.html" title="Interactive WizMap embedding visualization"></iframe></html>''', encoding='utf-8')
-    metadata = {'source': str(source), 'source_sha256': hashlib.sha256(Path(source).read_bytes()).hexdigest(),
+    if dataset_name != 'EUvsDisinfo documented cases':
+        page = (out / 'index.html').read_text()
+        page = page.replace('EUvsDisinfo documented cases', html.escape(dataset_name))
+        page = re.sub(r'<p>Data:.*?</p>', '<p>Data: <a href="https://github.com/kalkbrennerei/MisinfoTeleGraph">MisinfoTeleGraph annotation subset</a> · <a href="NOTICE.txt">Scope, attribution and changes</a> · <a href="WIZMAP-LICENSE.txt">WizMap license</a></p>', page)
+        page = page.replace('</header>', '<p>Annotation subset only; no Telegram graph. Undated claims appear in the all-years map only. Source links point to the dataset file.</p></header>')
+        (out / 'index.html').write_text(page)
+    metadata = {'dataset_name': dataset_name, 'source': str(source), 'source_sha256': hashlib.sha256(Path(source).read_bytes()).hexdigest(),
                 'points': len(xs), 'omitted_without_coordinates': omitted, 'wizmap_version': version('wizmap'),
                 'coordinates': 'Unchanged baseline X/Y; no embedding or projection refit',
-                'summary_fields': ['Title', 'Disinformation'], 'original_fields': 'Preserved in each JSON point',
+                'summary_fields': ['Title', 'Disinformation'], 'keyword_stop_words': None if multilingual else 'english', 'original_fields': 'Preserved in each JSON point',
                 'temporal': temporal,
                 'labels': 'Automated unigram TF-IDF summaries of spatial tiles; not validated narratives',
                 'contours': {'measure': 'Normalized Gaussian KDE in projected coordinates',
@@ -101,7 +108,7 @@ def export(source, out, grid_size=200):
                              'limitations': 'UMAP distorts density. Annual comparisons use common grid/bandwidth/thresholds; projection sensitivity remains unvalidated.'}}
     (out / 'export.json').write_text(json.dumps(metadata, indent=2), encoding='utf-8')
     for name in ('NOTICE.txt', 'WIZMAP-LICENSE.txt'):
-        (out / name).write_bytes((Path(__file__).parent / 'assets' / 'wizmap' / name).read_bytes())
+        (out / name).write_bytes(((Path(notice_dir) if notice_dir else Path(__file__).parent / 'assets' / 'wizmap') / name).read_bytes())
     print(f'Exported {len(xs)} cases to {out}. Serve this directory with python -m http.server --bind 127.0.0.1 8000.')
 
 
@@ -110,7 +117,11 @@ if __name__ == '__main__':
     parser.add_argument('csv', type=Path)
     parser.add_argument('--out', type=Path, default=Path('outputs/wizmap'))
     parser.add_argument('--grid-size', type=int, default=200)
+    parser.add_argument('--dataset-name', default='EUvsDisinfo documented cases')
+    parser.add_argument('--notice-dir', type=Path)
+    parser.add_argument('--allow-missing-dates', action='store_true')
+    parser.add_argument('--multilingual', action='store_true')
     args = parser.parse_args()
     if args.grid_size < 2:
         parser.error('--grid-size must be at least 2')
-    export(args.csv, args.out, args.grid_size)
+    export(args.csv, args.out, args.grid_size, dataset_name=args.dataset_name, notice_dir=args.notice_dir, allow_missing_dates=args.allow_missing_dates, multilingual=args.multilingual)

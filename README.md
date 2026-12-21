@@ -11,7 +11,7 @@ Year contours use a common grid, bandwidth and contour scale. This is documented
 .venv/bin/python -m http.server 8000 --bind 127.0.0.1 --directory outputs/wizmap
 ```
 
-Open http://127.0.0.1:8000 and enable **Time** in the WizMap controls to inspect the yearly slices. EUvsDisinfo is preserved in `outputs/archives/euvsdisinfo-2026-12-17/` with a SHA256 manifest. See [dataset transition details](docs/DATASET_SWITCH.md).
+Open [the viewer](https://viulab-hh.github.io/disinfo-embedding/) and enable **Time** in the WizMap controls to inspect the yearly slices. EUvsDisinfo is preserved in `outputs/archives/euvsdisinfo-2026-12-17/` with a SHA256 manifest. See [dataset transition details](docs/DATASET_SWITCH.md).
 
 ## Archived EUvsDisinfo workflow and deployment reference
 

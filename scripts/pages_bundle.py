@@ -4,7 +4,7 @@ import hashlib
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 
-FILES = ('index.html', 'viewer.html', 'data.ndjson', 'grid.json', 'export.json', 'NOTICE.txt', 'WIZMAP-LICENSE.txt')
+FILES = ('index.html', 'viewer.html', 'terrain3d.html', 'data.ndjson', 'grid.json', 'export.json', 'NOTICE.txt', 'WIZMAP-LICENSE.txt')
 
 
 def pack(source, archive):

@@ -1,0 +1,533 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EUvsDisinfo density landscape · disinfo-embedding</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font: 15px/1.5 system-ui, sans-serif;
+      color: #e8f1f7;
+      background: #07131d;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; }
+    header {
+      position: absolute;
+      z-index: 1;
+      top: 16px;
+      left: 16px;
+      width: min(390px, calc(100vw - 32px));
+      padding: 18px;
+      border: 1px solid #294251;
+      border-radius: 12px;
+      background: rgb(7 19 29 / 92%);
+      box-shadow: 0 12px 40px rgb(0 0 0 / 28%);
+      backdrop-filter: blur(8px);
+    }
+    h1 { margin: 0 0 4px; font-size: 19px; line-height: 1.25; }
+    p { margin: 8px 0; color: #b8cbd8; }
+    a { color: #80d5e8; }
+    .controls { display: grid; grid-template-columns: 1fr auto; gap: 5px 12px; align-items: center; margin-top: 16px; }
+    label { font-weight: 650; }
+    output { color: #80d5e8; font-variant-numeric: tabular-nums; }
+    input { grid-column: 1 / -1; width: 100%; accent-color: #51c7ca; }
+    button {
+      margin-top: 12px;
+      padding: 7px 11px;
+      border: 1px solid #426171;
+      border-radius: 6px;
+      color: inherit;
+      background: #142a38;
+      cursor: pointer;
+    }
+    button:hover { background: #1c3a49; }
+    .legend { display: flex; align-items: center; gap: 9px; margin-top: 12px; font-size: 12px; color: #b8cbd8; }
+    .gradient { flex: 1; height: 8px; border-radius: 5px; background: linear-gradient(90deg, #164f91, #1ba6a2, #f3bb59); }
+    #status { color: #f3bb59; }
+    #scene { display: block; width: 100vw; height: 100vh; }
+    .hint { margin-top: 10px; font-size: 12px; }
+    #point-count { font-size: 12px; }
+    #point-tooltip {
+      position: fixed;
+      z-index: 3;
+      max-width: min(320px, calc(100vw - 24px));
+      padding: 8px 11px;
+      border: 1px solid #426171;
+      border-radius: 7px;
+      color: #f4f8fa;
+      background: rgb(7 19 29 / 96%);
+      box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
+      pointer-events: none;
+    }
+    #document-card {
+      position: fixed;
+      z-index: 2;
+      right: 16px;
+      bottom: 16px;
+      width: min(410px, calc(100vw - 32px));
+      max-height: min(65vh, 640px);
+      overflow: auto;
+      padding: 18px;
+      border: 1px solid #426171;
+      border-radius: 12px;
+      color: #e8f1f7;
+      background: rgb(7 19 29 / 94%);
+      box-shadow: 0 12px 40px rgb(0 0 0 / 32%);
+      backdrop-filter: blur(8px);
+    }
+    #document-card[hidden], #point-tooltip[hidden] { display: none; }
+    #document-card h2 { margin: 0 34px 6px 0; font-size: 17px; line-height: 1.35; }
+    #document-card p { white-space: pre-wrap; overflow-wrap: anywhere; }
+    #document-card .card-label { margin-bottom: 0; color: #80d5e8; font-size: 12px; font-weight: 700; }
+    #close-card { float: right; margin: 0 0 8px 8px; padding: 3px 9px; }
+    @media (max-width: 600px) {
+      header { top: 8px; left: 8px; width: min(360px, calc(100vw - 16px)); padding: 13px; }
+      h1 { font-size: 17px; }
+      p { font-size: 13px; }
+      .hint { display: none; }
+      #document-card { right: 8px; bottom: 8px; width: calc(100vw - 16px); max-height: 48vh; padding: 13px; }
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <header>
+    <h1>EUvsDisinfo · density landscape</h1>
+    <p>Height and color show within-year normalized documented-case density on a shared scale. The surface reuses the fixed 2D projection; X/Y are semantic, not geographic.</p>
+    <p id="status" role="status">Loading density grids…</p>
+    <div class="controls">
+      <label for="year">Year</label>
+      <output id="year-value" for="year">—</output>
+      <input id="year" type="range" min="0" max="0" value="0" step="1" disabled>
+    </div>
+    <p id="point-count">Loading document points…</p>
+    <div class="legend"><span>Lower density</span><span class="gradient" aria-hidden="true"></span><span>Higher density</span></div>
+    <button id="reset" type="button">Reset view</button>
+    <p class="hint">Hover a point for its title · click for details · drag to rotate · scroll to zoom</p>
+    <p><a href="index.html">Back to 2D map</a> · <a href="export.json">Method and provenance</a> · <a href="https://github.com/mrdoob/three.js/tree/r180">Three.js r180 (MIT)</a></p>
+  </header>
+  <canvas id="scene" aria-label="Interactive 3D surface of projected annual case density"></canvas>
+  <div id="point-tooltip" role="tooltip" hidden></div>
+  <aside id="document-card" aria-live="polite" hidden>
+    <button id="close-card" type="button" aria-label="Close document details">Close</button>
+    <p class="card-label">Selected documented case</p>
+    <h2 id="document-title"></h2>
+    <p id="document-meta"></p>
+    <p class="card-label">Documented claim</p>
+    <p id="document-claim"></p>
+    <p class="card-label">Fact-check context</p>
+    <p id="document-context"></p>
+    <a id="document-link" target="_blank" rel="noopener noreferrer" hidden>Open source case</a>
+  </aside>
+  <script type="module">
+    const status = document.querySelector("#status");
+    const slider = document.querySelector("#year");
+    const yearValue = document.querySelector("#year-value");
+    const pointCount = document.querySelector("#point-count");
+    const canvas = document.querySelector("#scene");
+    const tooltip = document.querySelector("#point-tooltip");
+    const documentCard = document.querySelector("#document-card");
+    const heightScale = 7;
+
+    try {
+      const [THREE, { OrbitControls }] = await Promise.all([
+        import("three"),
+        import("three/addons/controls/OrbitControls.js")
+      ]);
+      const [gridResponse, exportResponse, dataResponse] = await Promise.all([
+        fetch("grid.json"),
+        fetch("export.json"),
+        fetch("data.ndjson")
+      ]);
+      if (!gridResponse.ok || !exportResponse.ok || !dataResponse.ok) {
+        throw new Error("Could not load the exported density data.");
+      }
+      const [grid, metadata, dataText] = await Promise.all([
+        gridResponse.json(),
+        exportResponse.json(),
+        dataResponse.text()
+      ]);
+      const years = Object.keys(grid.timeGrids ?? {}).sort();
+      const maxDensity = Number(grid.timeDensityMax);
+      const values = grid.timeGrids?.[years[0]];
+      const size = values?.length;
+      const caseRecords = dataText.trim().split(/\r?\n/).filter(Boolean).map((line, index) => {
+        const row = JSON.parse(line);
+        if (!Array.isArray(row) || row.length < 3 || !Number.isFinite(Number(row[0])) ||
+            !Number.isFinite(Number(row[1])) || typeof row[2] !== "string") {
+          throw new Error(`Invalid document point at row ${index + 1}.`);
+        }
+        const details = JSON.parse(row[2]);
+        const date = String(details.Date ?? "");
+        const match = date.match(/^\d{2}\.\d{2}\.(\d{4})$/);
+        if (date && !match) {
+          throw new Error(`Invalid document date at row ${index + 1}.`);
+        }
+        return { x: Number(row[0]), y: Number(row[1]), year: match?.[1] ?? "", details };
+      });
+      if (!years.length || !Number.isFinite(maxDensity) || maxDensity <= 0 ||
+          !Number.isInteger(size) || size < 2 ||
+          values.some(row => !Array.isArray(row) || row.length !== size)) {
+        throw new Error("The exported annual density grid is missing or invalid.");
+      }
+      if (Number.isInteger(metadata.points) && caseRecords.length !== metadata.points) {
+        throw new Error("The document point count does not match the export metadata.");
+      }
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color("#07131d");
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+      const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 150);
+      camera.position.set(17, 15, 23);
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.target.set(0, 1, 0);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.minDistance = 11;
+      controls.maxDistance = 60;
+
+      scene.add(new THREE.HemisphereLight("#d8f3ff", "#15212b", 2.1));
+      const sun = new THREE.DirectionalLight("#fff1d2", 2.6);
+      sun.position.set(-12, 24, 15);
+      scene.add(sun);
+
+      const xRange = grid.xRange;
+      const yRange = grid.yRange;
+      if (!Array.isArray(xRange) || !Array.isArray(yRange) || xRange.length !== 2 || yRange.length !== 2) {
+        throw new Error("The projected coordinate ranges are missing.");
+      }
+      const xSpan = Number(xRange[1]) - Number(xRange[0]);
+      const ySpan = Number(yRange[1]) - Number(yRange[0]);
+      if (!Number.isFinite(xSpan) || !Number.isFinite(ySpan) || xSpan <= 0 || ySpan <= 0) {
+        throw new Error("The projected coordinate ranges are invalid.");
+      }
+      const width = 24;
+      const depth = width * ySpan / xSpan;
+      const pointPosition = (column, row, height) => [
+        -width / 2 + column * width / (size - 1),
+        height,
+        depth / 2 - row * depth / (size - 1)
+      ];
+      const projectPoint = (x, y, height) => pointPosition(
+        (x - Number(xRange[0])) / xSpan * (size - 1),
+        (y - Number(yRange[0])) / ySpan * (size - 1),
+        height
+      );
+      const raycaster = new THREE.Raycaster();
+      raycaster.params.Points.threshold = 0.18;
+      const pointer = new THREE.Vector2();
+      const spriteCanvas = document.createElement("canvas");
+      spriteCanvas.width = 64;
+      spriteCanvas.height = 64;
+      const spriteContext = spriteCanvas.getContext("2d");
+      spriteContext.fillStyle = "white";
+      spriteContext.beginPath();
+      spriteContext.arc(32, 32, 29, 0, Math.PI * 2);
+      spriteContext.fill();
+      const pointTexture = new THREE.CanvasTexture(spriteCanvas);
+      pointTexture.colorSpace = THREE.SRGBColorSpace;
+      const pointMaterial = new THREE.PointsMaterial({
+        color: "#fff1bd",
+        map: pointTexture,
+        alphaTest: 0.5,
+        size: 6,
+        sizeAttenuation: false,
+        transparent: true,
+        opacity: 0.95,
+        depthWrite: false
+      });
+      const marker = new THREE.Mesh(
+        new THREE.SphereGeometry(0.15, 12, 8),
+        new THREE.MeshBasicMaterial({ color: "#ff9f43" })
+      );
+      marker.visible = false;
+      marker.renderOrder = 3;
+      scene.add(marker);
+      let pointCloud;
+      let selectedDocument = null;
+
+      const ground = new THREE.GridHelper(Math.max(width, depth), 24, "#3b5969", "#1a3442");
+      ground.position.y = -0.035;
+      scene.add(ground);
+
+      const geometry = new THREE.BufferGeometry();
+      const indices = [];
+      for (let row = 0; row < size - 1; row += 1) {
+        for (let column = 0; column < size - 1; column += 1) {
+          const a = row * size + column;
+          const b = a + 1;
+          const c = a + size;
+          const d = c + 1;
+          indices.push(a, c, b, b, c, d);
+        }
+      }
+      geometry.setIndex(indices);
+      const terrain = new THREE.Mesh(
+        geometry,
+        new THREE.MeshStandardMaterial({
+          vertexColors: true,
+          roughness: 0.72,
+          metalness: 0.04,
+          side: THREE.DoubleSide
+        })
+      );
+      scene.add(terrain);
+      let contourLines;
+
+      function updateTerrain(year) {
+        const heights = grid.timeGrids[year];
+        if (!Array.isArray(heights) || heights.length !== size ||
+            heights.some(row => !Array.isArray(row) || row.length !== size ||
+              row.some(value => !Number.isFinite(value) || value < 0))) {
+          throw new Error(`The density grid for ${year} is invalid.`);
+        }
+        const positions = new Float32Array(size * size * 3);
+        const colors = new Float32Array(size * size * 3);
+        const color = new THREE.Color();
+        for (let row = 0; row < size; row += 1) {
+          for (let column = 0; column < size; column += 1) {
+            const offset = (row * size + column) * 3;
+            const relativeDensity = Math.min(1, heights[row][column] / maxDensity);
+            positions.set(pointPosition(column, row, relativeDensity * heightScale), offset);
+            color.setHSL(0.59 - 0.5 * relativeDensity, 0.72, 0.34 + 0.2 * relativeDensity);
+            color.toArray(colors, offset);
+          }
+        }
+        geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+        geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+        geometry.computeVertexNormals();
+        if (contourLines) {
+          scene.remove(contourLines);
+          contourLines.geometry.dispose();
+          contourLines.material.dispose();
+        }
+        contourLines = createContours(heights);
+        scene.add(contourLines);
+        updateDocuments(year, heights);
+        yearValue.value = `${year} · ${Number(grid.timeCounter?.[year] ?? 0).toLocaleString()} cases`;
+        status.textContent = `Within-year normalized density · shared max ${maxDensity.toPrecision(3)}`;
+      }
+
+      function createContours(heights) {
+        const segments = [];
+        for (let levelIndex = 1; levelIndex < 10; levelIndex += 1) {
+          const level = maxDensity * levelIndex / 10;
+          for (let row = 0; row < size - 1; row += 1) {
+            for (let column = 0; column < size - 1; column += 1) {
+              const corners = [
+                [column, row, heights[row][column]],
+                [column + 1, row, heights[row][column + 1]],
+                [column + 1, row + 1, heights[row + 1][column + 1]],
+                [column, row + 1, heights[row + 1][column]]
+              ];
+              const crossings = [];
+              for (let edge = 0; edge < 4; edge += 1) {
+                const start = corners[edge];
+                const end = corners[(edge + 1) % 4];
+                if ((start[2] < level) !== (end[2] < level)) {
+                  const fraction = (level - start[2]) / (end[2] - start[2]);
+                  crossings.push([
+                    start[0] + fraction * (end[0] - start[0]),
+                    start[1] + fraction * (end[1] - start[1])
+                  ]);
+                }
+              }
+              for (let point = 0; point + 1 < crossings.length; point += 2) {
+                for (const [columnAt, rowAt] of [crossings[point], crossings[point + 1]]) {
+                  segments.push(...pointPosition(columnAt, rowAt, levelIndex / 10 * heightScale + 0.025));
+                }
+              }
+            }
+          }
+        }
+        const contourGeometry = new THREE.BufferGeometry();
+        contourGeometry.setAttribute("position", new THREE.Float32BufferAttribute(segments, 3));
+        return new THREE.LineSegments(contourGeometry, new THREE.LineBasicMaterial({
+          color: "#e7f6f7",
+          transparent: true,
+          opacity: 0.42,
+          depthWrite: false
+        }));
+      }
+
+      function updateDocuments(year, heights) {
+        const visibleDocuments = caseRecords.filter(record => record.year === year);
+        const positions = new Float32Array(visibleDocuments.length * 3);
+        for (let index = 0; index < visibleDocuments.length; index += 1) {
+          const record = visibleDocuments[index];
+          const gridX = Math.max(0, Math.min(size - 1,
+            (record.x - Number(xRange[0])) / xSpan * (size - 1)));
+          const gridY = Math.max(0, Math.min(size - 1,
+            (record.y - Number(yRange[0])) / ySpan * (size - 1)));
+          const left = Math.floor(gridX);
+          const right = Math.min(size - 1, left + 1);
+          const top = Math.floor(gridY);
+          const bottom = Math.min(size - 1, top + 1);
+          const across = gridX - left;
+          const down = gridY - top;
+          const upper = heights[top][left] * (1 - across) + heights[top][right] * across;
+          const lower = heights[bottom][left] * (1 - across) + heights[bottom][right] * across;
+          const density = upper * (1 - down) + lower * down;
+          positions.set(projectPoint(record.x, record.y, density / maxDensity * heightScale + 0.1), index * 3);
+        }
+        if (pointCloud) {
+          scene.remove(pointCloud);
+          pointCloud.geometry.dispose();
+        }
+        const pointGeometry = new THREE.BufferGeometry();
+        pointGeometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+        pointGeometry.computeBoundingSphere();
+        pointCloud = new THREE.Points(pointGeometry, pointMaterial);
+        pointCloud.userData.documents = visibleDocuments;
+        pointCloud.renderOrder = 2;
+        scene.add(pointCloud);
+        selectedDocument = null;
+        marker.visible = false;
+        tooltip.hidden = true;
+        documentCard.hidden = true;
+        pointCount.textContent = `${visibleDocuments.length.toLocaleString()} documented case points shown for ${year}. Hover for a title; click for details.`;
+      }
+
+      function pointAtEvent(event) {
+        if (!pointCloud || !pointCloud.userData.documents.length) {
+          return null;
+        }
+        const bounds = canvas.getBoundingClientRect();
+        pointer.set(
+          (event.clientX - bounds.left) / bounds.width * 2 - 1,
+          -((event.clientY - bounds.top) / bounds.height) * 2 + 1
+        );
+        raycaster.setFromCamera(pointer, camera);
+        const intersection = raycaster.intersectObject(pointCloud)[0];
+        if (!intersection) {
+          return null;
+        }
+        return {
+          index: intersection.index,
+          details: pointCloud.userData.documents[intersection.index].details
+        };
+      }
+
+      function placeMarker(index) {
+        const position = pointCloud.geometry.getAttribute("position");
+        marker.position.set(position.getX(index), position.getY(index) + 0.12, position.getZ(index));
+        marker.visible = true;
+      }
+
+      function clearSelection() {
+        selectedDocument = null;
+        documentCard.hidden = true;
+        marker.visible = false;
+      }
+
+      function showDocument(details) {
+        selectedDocument = details;
+        document.querySelector("#document-title").textContent =
+          details.Title || details.text || "Untitled documented case";
+        document.querySelector("#document-meta").textContent =
+          [details.Date, details.Outlets, details.Country, details.case_id && `Case ${details.case_id}`]
+            .filter(Boolean).join(" · ");
+        document.querySelector("#document-claim").textContent =
+          details.Disinformation || details.text || "No claim text is available.";
+        document.querySelector("#document-context").textContent =
+          details.Information || "No fact-check context is available.";
+        const link = document.querySelector("#document-link");
+        const source = details["Source URL"];
+        if (typeof source === "string" && /^https?:\/\//i.test(source)) {
+          link.href = source;
+          link.hidden = false;
+        } else {
+          link.removeAttribute("href");
+          link.hidden = true;
+        }
+        documentCard.hidden = false;
+      }
+
+      slider.max = String(years.length - 1);
+      slider.disabled = false;
+      slider.addEventListener("input", () => updateTerrain(years[Number(slider.value)]));
+      updateTerrain(years[0]);
+
+      let pointerStart;
+      canvas.addEventListener("pointerdown", event => {
+        pointerStart = { x: event.clientX, y: event.clientY };
+      });
+      canvas.addEventListener("pointermove", event => {
+        const point = pointAtEvent(event);
+        if (!point) {
+          canvas.style.cursor = "grab";
+          tooltip.hidden = true;
+          if (!selectedDocument) {
+            marker.visible = false;
+          }
+          return;
+        }
+        canvas.style.cursor = "pointer";
+        tooltip.textContent =
+          `${point.details.Title || point.details.text || "Untitled documented case"} · ${point.details.Date || "Undated"} · Click for details`;
+        tooltip.style.left = `${Math.max(8, Math.min(event.clientX + 12, window.innerWidth - 330))}px`;
+        tooltip.style.top = `${Math.max(8, Math.min(event.clientY + 12, window.innerHeight - 70))}px`;
+        tooltip.hidden = false;
+        if (!selectedDocument) {
+          placeMarker(point.index);
+        }
+      });
+      canvas.addEventListener("pointerleave", () => {
+        tooltip.hidden = true;
+        if (!selectedDocument) {
+          marker.visible = false;
+        }
+      });
+      canvas.addEventListener("click", event => {
+        if (pointerStart && Math.hypot(event.clientX - pointerStart.x, event.clientY - pointerStart.y) > 5) {
+          pointerStart = null;
+          return;
+        }
+        pointerStart = null;
+        const point = pointAtEvent(event);
+        if (!point) {
+          clearSelection();
+          return;
+        }
+        showDocument(point.details);
+        placeMarker(point.index);
+        tooltip.hidden = true;
+      });
+      document.querySelector("#close-card").addEventListener("click", clearSelection);
+      document.querySelector("#reset").addEventListener("click", () => {
+        camera.position.set(17, 15, 23);
+        controls.target.set(0, 1, 0);
+        controls.update();
+      });
+      window.addEventListener("resize", () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+      renderer.setAnimationLoop(() => {
+        controls.update();
+        renderer.render(scene, camera);
+      });
+      if (metadata.dataset_name) {
+        document.querySelector("h1").textContent = `${metadata.dataset_name} · density landscape`;
+      }
+    } catch (error) {
+      status.textContent = error instanceof Error ? error.message : "The 3D landscape could not be loaded.";
+      console.error(error);
+    }
+  </script>
+</body>
+</html>

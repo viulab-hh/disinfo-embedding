@@ -89,7 +89,9 @@ The optional [WizMap](https://github.com/poloclub/wizmap) viewer reuses the save
 
 Open http://127.0.0.1:8000 while the server is running. Zoom, search, and select points to inspect cases and source links. Original fields, including fact-check context, remain in point details; only `Title` and `Disinformation` contribute to keyword summaries. Unprojected rows are omitted and listed in `export.json`.
 
-The local export contains `data.ndjson`, `grid.json`, bundled `viewer.html`, an explanatory `index.html`, and `export.json` with parameters and input hash. WizMap 0.1.7 is pinned because its bundled notebook HTML helper is used to serve the browser app locally.
+The generated [3D density landscape](http://127.0.0.1:8000/terrain3d.html) renders the existing annual KDE grids with Three.js; its year slider uses the same fixed X/Y layout. Case documents appear as selectable points for the chosen year: hover for the title and click to inspect the claim, fact-check context and source link. Height and color encode within-year normalized documented-case density on one shared scale, not reach or prevalence. X/Y remain projected semantic coordinates, and UMAP can distort density. Three.js is loaded from a pinned jsDelivr CDN URL, so the 3D view requires network access to that CDN.
+
+The local export contains `data.ndjson`, `grid.json`, bundled `viewer.html`, the Three.js `terrain3d.html`, an explanatory `index.html`, and `export.json` with parameters and input hash. WizMap 0.1.7 is pinned because its bundled notebook HTML helper is used to serve the browser app locally.
 
 WizMap labels are automated unigram TF-IDF summaries of spatial tiles, not validated narratives. Contours use a normalized Gaussian KDE on the existing projected coordinates, a 200-by-200 grid, all projected cases, seed 42, and WizMap's bandwidth formula `n ** (-1/6)`. These exploratory contours are not the roadmap's controlled temporal density analysis: UMAP can distort density, and documented case density is not reach or societal prevalence.
 
@@ -122,6 +124,8 @@ The dataset publisher lists CC BY 4.0 at <https://data.mendeley.com/datasets/yhd
 The viewer now includes annual slices from the CSV `Date` field (`DD.MM.YYYY`). Enable **Time** in WizMap's controls, then drag the slider or press play. Disable Time to return to all cases. Years are discrete, and empty intervening years are represented with zero cases. Each case retains its baseline X/Y coordinates.
 
 Year contours represent within-year normalized Gaussian KDE, with a common reference grid, bandwidth `N ** (-1/6)` derived from the total projected case count, and common contour thresholds across years. Compare spatial shares, not absolute volume; the case count displays the volume for the selected year. The all-years contours, keyword summaries, and search remain corpus-wide. These exploratory densities remain sensitive to UMAP distortion. Dates/counts describe the documented corpus, and the first/last years may be incomplete.
+
+The 3D view turns those same annual KDE grids into a Three.js surface. Its vertical and color scales use the common maximum across all annual grids, keeping year-to-year heights comparable; contour lines are drawn at shared fractions of that maximum. The surface does not refit coordinates or KDE. Use the slider to compare years; the display also reports each year's documented case count. Density describes only the monitored corpus, and visual height must not be interpreted as societal prevalence, influence, or truth.
 
 Regenerate with the existing export command, then run `scripts/pages_bundle.py pack` again. The new bundle and SHA256 replace the prior local bundle; deploy them as a new release to update GitHub Pages.
 

@@ -1,23 +1,9 @@
 name: Publish WizMap to GitHub Pages
 
 on:
-  push:
-    branches:
-      - main
   release:
     types:
       - published
-  workflow_dispatch:
-    inputs:
-      release_tag:
-        description: Release containing the reviewed wizmap-pages.zip asset
-        required: true
-        type: string
-      sha256:
-        description: SHA256 from outputs/wizmap-pages.sha256
-        required: true
-        type: string
-
 permissions:
   contents: read
 
@@ -35,18 +21,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          DISPATCH_TAG: ${{ inputs.release_tag }}
           RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
-          if [ -n "$DISPATCH_TAG" ]; then
-            tag="$DISPATCH_TAG"
-          elif [ -n "$RELEASE_TAG" ]; then
+          if [ -n "$RELEASE_TAG" ]; then
             tag="$RELEASE_TAG"
           else
-            tag="$(gh release view --json tagName --jq '.tagName')"
-          fi
-          if [ -z "$tag" ]; then
-            echo "::error::No GitHub release is available to publish"
+            echo "::error::This workflow can only run from a published release"
             exit 1
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
@@ -61,13 +41,8 @@ jobs:
             :
           fi
       - name: Verify checksum and allowlisted files
-        env:
-          DISPATCH_SHA256: ${{ inputs.sha256 }}
         run: |
           sha256=""
-          if [ -n "$DISPATCH_SHA256" ]; then
-            sha256="$DISPATCH_SHA256"
-          fi
           if [ -z "$sha256" ] && [ -f "$RUNNER_TEMP/wizmap-bundle/wizmap-pages.sha256" ]; then
             sha256="$(tr -d '[:space:]' < "$RUNNER_TEMP/wizmap-bundle/wizmap-pages.sha256")"
           fi
